@@ -574,7 +574,7 @@ function gs(fn,...a){
       .then(j=>{if(!j||!j.ok)throw new Error(j&&j.error||'Réponse invalide');return j.data})}
   return new Promise((res,rej)=>{
   google.script.run.withSuccessHandler(res).withFailureHandler(e=>rej(new Error(e&&e.message||String(e))))[fn](...a)})}
-function appliquer(d,deCache){if(!d)return;if(!deCache){try{const c=Object.assign({},d,{membres:(d.membres||[]).map(m=>Object.assign({},m,{tel:''})),reu:(d.reu||[]).filter(r=>!estProf(r))});localStorage.setItem('sl_data',JSON.stringify(c))}catch(_){}}S.membres=(d.membres||[]).filter(m=>!(typeof enCours!=='undefined'&&enCours&&enCours.has(m.id)));for(const t of (typeof ajouts!=='undefined'&&ajouts||[]))if(!S.membres.some(m=>m.nom===t.nom))S.membres.push(t);S.pay=d.pay||{};{const T=versements(d),ok=new Set(S.membres.map(m=>m.id));S.vers=T.filter(v=>ok.has(v.membre));S.orph=T.filter(v=>!ok.has(v.membre))}S.nouveau=Array.isArray(d.vers);S.dep=d.dep||[];const R=d.reu||[];S.reu=R.filter(r=>!estJay(r)&&!estProf(r)&&!estPrev(r)&&!estPres(r)&&!estMaj(r));S.majFaite=R.some(r=>String(r.lieu||'').indexOf(MMARK+'listes sept-oct-nov 2026')===0);S.pres=presences(R);S.prof=profils(R);S.prev=previsions(R);S.jay=(Array.isArray(d.jay)?d.jay:[]).concat(R.filter(estJay).map(jayDeReu));for(const f of (typeof pend!=='undefined'&&pend||[]))try{f()}catch(_){}S.loaded=true;render();if(!deCache)nettoyer()}
+function appliquer(d,deCache){if(!d)return;if(!deCache){try{const c=Object.assign({},d,{membres:(d.membres||[]).map(m=>Object.assign({},m,{tel:''})),reu:(d.reu||[]).filter(r=>!estProf(r))});localStorage.setItem('sl_data',JSON.stringify(c))}catch(_){}}S.membres=(d.membres||[]).filter(m=>!(typeof enCours!=='undefined'&&enCours&&enCours.has(m.id)));for(const t of (typeof ajouts!=='undefined'&&ajouts||[]))if(!S.membres.some(m=>m.nom===t.nom))S.membres.push(t);S.pay=d.pay||{};{const T=versements(d),ok=new Set(S.membres.map(m=>m.id));S.vers=T.filter(v=>ok.has(v.membre));S.orph=T.filter(v=>!ok.has(v.membre))}S.nouveau=Array.isArray(d.vers);S.dep=d.dep||[];const R=d.reu||[];S.reu=R.filter(r=>!estJay(r)&&!estProf(r)&&!estPrev(r)&&!estPres(r)&&!estMaj(r));S.majFaite=R.some(r=>String(r.lieu||'').indexOf(MMARK+'remise a zero 2026-12')===0);S.pres=presences(R);S.prof=profils(R);S.prev=previsions(R);S.jay=(Array.isArray(d.jay)?d.jay:[]).concat(R.filter(estJay).map(jayDeReu));for(const f of (typeof pend!=='undefined'&&pend||[]))try{f()}catch(_){}S.loaded=true;render();if(!deCache)nettoyer()}
 const api=(fn,...a)=>()=>gs(fn,TOKEN,...a).then(appliquer);
 function sortir(){TOKEN='';try{localStorage.removeItem('sl_tok')}catch(_){}S.write=false;S.membres.forEach(m=>m.tel='');render()}
 let gen=0,lect=0;
@@ -1316,7 +1316,7 @@ var REPRISE=[
  ['Cheikh Ndiaye',[],0,3200,0],['Khady Mbathie',[],0,0,3200],['Abdoulaye Ndiaye Sam',[],0,0,3200],
  ['Cheikhouna T Touré',['Cheikhouna Touré','Cheikhouna T. Touré'],0,0,4000],['Rama Fall',[],0,0,2000]];
 var MOIS_REP=[['2026-09','2026-09-30'],['2026-10','2026-10-31'],['2026-11','2026-11-30']];
-var MAJ_ID=MMARK+'listes sept-oct-nov 2026';
+var MAJ_ID=MMARK+'remise a zero 2026-12';
 var cleNom=s=>norm(s).replace(/[^a-z0-9]+/g,' ').trim();
 // Associe chaque ligne de la liste à un membre déjà dans l'application (un seul membre par ligne)
 function associer(){const pris=new Set(),lien=new Map();
@@ -1324,15 +1324,18 @@ function associer(){const pris=new Set(),lien=new Map();
   return {lien,pris}}
 function planMaj(){const {lien,pris}=associer();
   const retirer=S.membres.filter(m=>!pris.has(m.id)),ajouter=REPRISE.filter(r=>!lien.has(r)),corriger=[];
-  lien.forEach((m,r)=>MOIS_REP.forEach(([k,d],i)=>{const V=S.vers.filter(v=>v.membre===m.id&&v.mois===k),cur=V.reduce((t,v)=>t+(+v.montant||0),0),want=r[2+i]||0;
-    if(cur!==want)corriger.push({m,k,d,want,V})}));
-  return {retirer,ajouter,corriger,n:retirer.length+ajouter.length+corriger.length}}
+  lien.forEach((m,r)=>{const ks=new Set(MOIS_REP.map(x=>x[0]));S.vers.forEach(v=>{if(v.membre===m.id)ks.add(v.mois)});
+    ks.forEach(k=>{const i=MOIS_REP.findIndex(x=>x[0]===k),d=i>=0?MOIS_REP[i][1]:'',want=i>=0?(r[2+i]||0):0,
+      V=S.vers.filter(v=>v.membre===m.id&&v.mois===k),cur=V.reduce((t,v)=>t+(+v.montant||0),0);
+      if(cur!==want||(want&&V.length>1))corriger.push({m,k,d,want,V})})});
+  const badges=[...lien.values()].filter(m=>S.prof[m.id]);
+  return {retirer,ajouter,corriger,badges,n:retirer.length+ajouter.length+corriger.length+badges.length}}
 var reprise=false;
 function renderReprise(){const b=$('#impBox');if(!b)return;if(!S.write||!S.loaded||S.majFaite){b.innerHTML='';return}
   const box=t=>`<div class="hint" style="margin:0 0 10px;padding:10px 12px;border:1px solid var(--sun);background:var(--sun-soft);border-radius:12px;color:var(--ink)">${t}</div>`;
   if(reprise){b.innerHTML=box(`⏳ Mise à jour en cours : <b>${reprise}</b>. Laissez l'application ouverte.`);return}
   const p=planMaj();if(!p.n){b.innerHTML='';return}
-  b.innerHTML=box(`📥 <b>Mise à jour : listes de septembre (Magal 2026), octobre et novembre 2026</b><br>${p.retirer.length?p.retirer.length+' '+pl(p.retirer.length,'membre à retirer','membres à retirer')+' · ':''}${p.ajouter.length?p.ajouter.length+' '+pl(p.ajouter.length,'membre à ajouter','membres à ajouter')+' · ':''}${p.corriger.length} ${pl(p.corriger.length,'versement à mettre','versements à mettre')}.<br><small>Les versements de décembre 2026 et après ne sont pas touchés.</small><br><button class="btn pri" type="button" id="impGo" style="margin-top:8px">Mettre à jour</button>`);
+  b.innerHTML=box(`📥 <b>Remise à zéro puis listes de septembre (Magal 2026), octobre et novembre 2026</b><br>${p.retirer.length?p.retirer.length+' '+pl(p.retirer.length,'membre à retirer','membres à retirer')+' · ':''}${p.ajouter.length?p.ajouter.length+' '+pl(p.ajouter.length,'membre à ajouter','membres à ajouter')+' · ':''}${p.corriger.length} ${pl(p.corriger.length,'versement à corriger','versements à corriger')}${p.badges.length?' · '+p.badges.length+' '+pl(p.badges.length,'badge à effacer','badges à effacer'):''}.<br><small>Tout l'ancien contenu des membres (versements de tous les mois, badges) est effacé, puis seules vos listes sont mises.</small><br><button class="btn pri" type="button" id="impGo" style="margin-top:8px">Mettre à jour</button>`);
   $('#impGo').onclick=lancerReprise}
 async function lancerReprise(){if(reprise)return;let i=0;const tot=planMaj().n,bloques=[];const pas=()=>{i++;reprise=i+' / '+tot;gen++;renderReprise()};
   reprise='0 / '+tot;gen++;renderReprise();
@@ -1340,6 +1343,7 @@ async function lancerReprise(){if(reprise)return;let i=0;const tot=planMaj().n,b
     for(const m of planMaj().retirer){await retirerMembreTout(m.id);pas()}
     nettoie=true;await charger();
     for(const r of planMaj().ajouter){try{await api('ajouterMembre',r[0],'',MONTANT,DEBUT)()}catch(e){if(/déjà/i.test(e&&e.message)){bloques.push(r[0]);continue}throw e}pas()}
+    for(const m of planMaj().badges){const pr=S.prof[m.id];if(pr)await api('supprimerReunion',pr.rid)();pas()}
     for(const c of planMaj().corriger){
       if(c.V.length){if(S.nouveau){for(const v of c.V)await api('annulerVersement',v.id)()}else await api('annulerPaiement',c.m.id,c.k)()}
       if(c.want)await api('payer',c.m.id,c.k,'wave',c.want,c.d)();pas()}
